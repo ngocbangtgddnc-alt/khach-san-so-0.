@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Khách Sạn Số 0 - Bản Hoàn Chỉnh</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Creepster&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #000;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .horror-font {
+            font-family: 'Creepster', cursive;
+            letter-spacing: 2px;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { text-shadow: 0 0 10px rgba(220, 38, 38, 0.8); }
+            50% { text-shadow: 0 0 25px rgba(220, 38, 38, 1), 0 0 40px rgba(185, 28, 28, 0.6); }
+        }
+        .glow-text {
+            animation: pulseGlow 1.5s infinite;
+        }
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+            52% { opacity: 0.8; }
+            64% { opacity: 0.1; }
+        }
+        .flicker-anim {
+            animation: flicker 2.5s infinite;
+        }
+        .room-bg {
+            background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9), rgba(0,0,0,0.95)), url('https://placehold.co/1920x1080/0d0d12/3a0000?text=THE+HOTEL+ZERO+VIETNAM') center/cover no-repeat;
+        }
+    </style>
+</head>
+<body id="game-body" class="relative w-screen h-screen overflow-hidden bg-black text-white">
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 z-0"></div>
+
+    <!-- Jumpscare Overlay Element -->
+    <div id="jumpscare-overlay" class="absolute inset-0 z-50 bg-red-950/95 pointer-events-none opacity-0 transition-opacity duration-75 flex flex-col items-center justify-center">
+        <h1 class="text-6xl md:text-8xl font-black text-white horror-font tracking-widest scale-125 animate-pulse">BÓNG MA XUẤT HIỆN!</h1>
+        <p id="jumpscare-msg" class="text-sm md:text-lg text-yellow-400 font-bold mt-4 text-center px-4">"Đã bảo tuyệt đối đừng rớ vào phòng 404 mà!"</p>
+    </div>
+
+    <!-- START MENU -->
+    <div id="start-menu" class="absolute inset-0 z-40 room-bg flex items-center justify-end p-6 md:p-16">
+        <div class="max-w-md w-full bg-neutral-900/90 border border-red-900/80 rounded-3xl p-6 md:p-8 shadow-2xl backdrop-blur-xl flex flex-col items-end text-right">
+            <h1 class="text-3xl md:text-4xl font-extrabold text-red-600 horror-font mb-1 glow-text">KHÁCH SẠN SỐ 0</h1>
+            <h2 class="text-[10px] md:text-xs font-semibold text-neutral-400 tracking-widest uppercase mb-6">BẢN KINH DỊ VIỆT NAM • 7 CHƯƠNG</h2>
+            
+            <div class="w-full flex flex-col gap-3">
+                <button onclick="startNarrativeAndGame()" class="w-full bg-gradient-to-r from-red-800 to-red-600 hover:from-red-700 hover:to-red-500 text-white font-extrabold py-3.5 px-6 rounded-2xl shadow-xl transition transform active:scale-95 text-sm md:text-base flex items-center justify-center gap-3">
+                    🕯️ NHẬN CA TRỰC NGAY
+                </button>
+                <button onclick="openSettingsModal()" class="w-full bg-neutral-800/80 hover:bg-neutral-700 text-neutral-200 font-bold py-3 px-6 rounded-2xl text-sm transition flex items-center justify-center gap-2">
+                    ⚙️ Cài đặt độ sáng & Độ nhạy
+                </button>
+                <button onclick="openAudioModal()" class="w-full bg-neutral-800/80 hover:bg-neutral-700 text-neutral-200 font-bold py-3 px-6 rounded-2xl text-sm transition flex items-center justify-center gap-2">
+                    🔊 Âm thanh tâm linh
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NARRATIVE VOICE OVERLAY MODAL -->
+    <div id="narrative-modal" class="absolute inset-0 z-50 bg-black/95 flex items-center justify-center p-6 hidden">
+        <div class="max-w-lg w-full bg-neutral-900 border border-red-900 rounded-3xl p-6 text-center shadow-2xl">
+            <h3 class="text-base font-bold text-red-500 mb-2 horror-font tracking-wider">🎙️ LỜI NGUYỀN ĐÊM KHỞI ĐẦU...</h3>
+            <p id="narrative-text" class="text-xs md:text-sm text-neutral-300 mb-5 italic leading-relaxed">
+                "Nam mô a di đà phật... kẻ nào dám bước vào ca trực đêm nay tại Khách Sạn Số 0? Cánh cửa 404 đang rỉ máu chờ ngươi..."
+            </p>
+            <button onclick="enterGameWorld()" class="bg-red-700 hover:bg-red-600 text-white font-bold px-6 py-2.5 rounded-xl text-xs md:text-sm transition shadow-lg">
+                BƯỚC VÀO KHÁCH SẠN ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- UI LAYER -->
+    <div id="ui-layer" class="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 md:p-5 hidden">
+        <!-- Top Bar -->
+        <div class="flex justify-between items-start pointer-events-auto">
+            <div class="bg-neutral-900/85 backdrop-blur-md border border-red-900/60 rounded-xl px-4 py-2 flex items-center gap-3 shadow-2xl">
+                <div class="w-3 h-3 rounded-full bg-red-600 animate-ping"></div>
+                <div>
+                    <h1 id="chapter-title" class="text-xs uppercase font-extrabold text-red-500 tracking-wider">Chương 1: Sảnh Trực Đêm</h1>
+                    <p id="objective-text" class="text-[11px] font-semibold text-gray-200">Nhiệm vụ: Tìm chìa khóa quầy lễ tân</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Minimap -->
+                <div class="w-32 h-20 md:w-40 md:h-24 bg-neutral-950/90 border-2 border-red-900/70 rounded-xl relative overflow-hidden shadow-2xl flex items-center justify-center">
+                    <div class="absolute inset-1 border border-neutral-800 grid grid-cols-3 grid-rows-3 gap-0.5 p-1 text-[8px] text-neutral-600 text-center">
+                        <div class="bg-red-950/80 rounded flex items-center justify-center text-red-400 font-bold">Lễ Tân</div>
+                        <div class="bg-neutral-900 rounded flex items-center justify-center">H.Lang</div>
+                        <div class="bg-neutral-900 rounded flex items-center justify-center">Bếp</div>
+                        <div class="bg-neutral-900 rounded flex items-center justify-center">Thang</div>
+                        <div class="bg-neutral-900 rounded flex items-center justify-center">Kho</div>
+                        <div class="bg-neutral-900 rounded flex items-center justify-center">Sân</div>
+                        <div class="bg-neutral-900 rounded flex items-center justify-center text-red-500 font-bold">404</div>
+                    </div>
+                    <div class="absolute top-1 right-1 text-[9px] text-yellow-400 font-bold bg-black/60 px-1 rounded">MAP</div>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <button onclick="toggleInventory()" class="bg-neutral-900/85 hover:bg-neutral-800 border border-neutral-700 text-white p-2 rounded-xl shadow-lg transition active:scale-95 text-xs flex items-center justify-center relative">
+                        🎒 <span id="inventory-badge" class="absolute -top-1 -right-1 bg-red-600 text-[8px] font-bold px-1 py-0.2 rounded-full hidden">0</span>
+                    </button>
+                    <button onclick="toggleLog()" class="bg-neutral-900/85 hover:bg-neutral-800 border border-neutral-700 text-white p-2 rounded-xl shadow-lg transition active:scale-95 text-xs">
+                        📖
+                    </button>
+                    <button onclick="togglePauseModal()" class="bg-neutral-900/85 hover:bg-neutral-800 border border-neutral-700 text-white p-2 rounded-xl shadow-lg transition active:scale-95 text-xs">
+                        ⚙️
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Crosshair & Interaction Prompt -->
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div id="crosshair" class="w-2.5 h-2.5 rounded-full bg-red-500/90 border border-black shadow-lg"></div>
+            <div id="interaction-prompt" class="absolute mt-14 bg-black/95 backdrop-blur border border-red-900/80 text-xs px-3.5 py-1.5 rounded-lg text-yellow-400 font-semibold opacity-0 transition-opacity shadow-xl">
+                [Tương tác] Nhặt vật phẩm
+            </div>
+        </div>
+
+        <!-- Mobile Controls (Joystick trái, Đèn & Tương tác phải) -->
+        <div class="flex justify-between items-end pointer-events-auto pb-2 w-full px-2">
+            <!-- Left: Joystick Di chuyển -->
+            <div id="joystick-base" class="w-28 h-28 md:w-32 md:h-32 rounded-full bg-white/5 border border-white/20 relative flex items-center justify-center backdrop-blur-sm touch-none shadow-inner">
+                <div id="joystick-thumb" class="w-12 h-12 rounded-full bg-white/25 absolute transition-transform shadow-lg"></div>
+            </div>
+            
+            <!-- Right: Nút Tương tác & Đèn pin -->
+            <div class="flex items-end gap-3 mb-2">
+                <button id="btn-flashlight" onclick="toggleFlashlight()" class="w-14 h-14 md:w-16 md:h-16 bg-neutral-900/90 active:bg-neutral-800 border border-yellow-500/50 rounded-full shadow-2xl flex flex-col items-center justify-center text-yellow-400 text-xs font-bold transition transform active:scale-90">
+                    🔦
+                    <span class="text-[9px] mt-0.5">ĐÈN</span>
+                </button>
+                <button id="btn-interact" onclick="triggerInteraction()" class="w-20 h-20 md:w-24 md:h-24 bg-gradient-to-tr from-red-800 to-red-600 active:from-red-900 active:to-red-700 border-2 border-red-400 rounded-full shadow-2xl flex flex-col items-center justify-center text-white text-xs font-bold transition transform active:scale-90">
+                    ⚡
+                    <span class="text-[10px] mt-0.5 font-extrabold">TƯƠNG TÁC</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom Status -->
+        <div class="flex justify-between items-end pointer-events-none px-2">
+            <div class="bg-neutral-900/80 backdrop-blur border border-neutral-800 rounded-xl px-3 py-1 text-[11px] text-green-400 font-mono shadow-lg">
+                💰 Lương: <span id="salary-display">50,000,000</span> VNĐ
+            </div>
+            <div class="bg-neutral-900/80 backdrop-blur border border-neutral-800 rounded-xl px-3 py-1 text-[11px] text-red-400 flicker-anim">
+                ⚠️ Cấm mở phòng 404!
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SETTINGS -->
+    <div id="settings-modal" class="absolute inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-neutral-900 border border-neutral-800 rounded-3xl p-6 shadow-2xl text-center">
+            <h3 class="text-base font-bold text-red-500 mb-4">⚙️ CÀI ĐẶT ĐỘ SÁNG & GÓC NHÌN</h3>
+            <div class="flex flex-col gap-3 text-left mb-5">
+                <label class="text-xs text-neutral-300">Độ sáng môi trường: <input type="range" min="0.5" max="2.5" step="0.1" value="1.5" onchange="adjustLight(this.value)" class="w-full mt-1 accent-red-600"></label>
+                <label class="text-xs text-neutral-300">Độ nhạy xoay (Sensitivity): <input type="range" min="1" max="5" value="2.5" onchange="adjustSensitivity(this.value)" class="w-full mt-1 accent-red-600"></label>
+            </div>
+            <button onclick="closeSettingsModal()" class="bg-red-700 hover:bg-red-600 text-white font-bold px-6 py-2 rounded-xl text-xs">ĐÓNG</button>
+        </div>
+    </div>
+
+    <!-- INVENTORY MODAL -->
+    <div id="inventory-modal" class="absolute inset-0 z-40 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-neutral-900 border border-neutral-800 rounded-2xl p-6 shadow-2xl flex flex-col max-h-[80vh]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">🎒 Túi Đồ</h3>
+                <button onclick="toggleInventory()" class="text-neutral-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <div id="inventory-grid" class="grid grid-cols-3 gap-3 overflow-y-auto flex-1 p-1"></div>
+            <div id="item-description" class="mt-4 p-3 bg-neutral-950 rounded-xl text-xs text-neutral-400 border border-neutral-800 min-h-[45px]">
+                Chọn vật phẩm để xem chi tiết.
+            </div>
+        </div>
+    </div>
+
+    <!-- MISSION LOG MODAL -->
+    <div id="log-modal" class="absolute inset-0 z-40 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="max-w-lg w-full bg-neutral-900 border border-neutral-800 rounded-2xl p-6 shadow-2xl flex flex-col max-h-[80vh]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">📖 Nhật Ký Ca Trực</h3>
+                <button onclick="toggleLog()" class="text-neutral-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <div id="log-content" class="flex flex-col gap-3 overflow-y-auto flex-1 p-1 text-xs text-neutral-300"></div>
+        </div>
+    </div>
+
+    <!-- PAUSE / IN-GAME MENU MODAL -->
+    <div id="pause-modal" class="absolute inset-0 z-50 bg-black/90 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-neutral-900 border border-red-900 rounded-3xl p-6 text-center shadow-2xl">
+            <h3 class="text-xl font-bold text-red-500 mb-6 horror-font">TẠM DỪNG CA TRỰC</h3>
+            <div class="flex flex-col gap-3">
+                <button onclick="togglePauseModal()" class="bg-red-700 hover:bg-red-600 text-white font-bold py-3 rounded-xl text-sm transition">TIẾP TỤC</button>
+                <button onclick="openSettingsModal()" class="bg-neutral-800 hover:bg-neutral-700 text-white font-bold py-3 rounded-xl text-sm transition">CÀI ĐẶT</button>
+                <button onclick="location.reload()" class="bg-neutral-800 hover:bg-neutral-700 text-red-400 font-bold py-3 rounded-xl text-sm transition">THOÁT VỀ MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT LOGIC -->
+    <script>
+        const gameState = {
+            playerName: "An",
+            currentChapter: 1,
+            objective: "Tìm chìa khóa quầy lễ tân.",
+            flashlight: true,
+            paused: false,
+            started: false,
+            sensitivity: 0.003,
+            inventory: [],
+            logs: [
+                { title: "Khởi Đầu", text: "Mình là An, nhận ca trực đêm lương 50 triệu tại Khách Sạn Số 0. Nội quy tối thượng: Tuyệt đối không mở phòng 404!" }
+            ]
+        };
+
+        const chapterData = {
+            1: { title: "Chương 1: Sảnh Trực Đêm", obj: "Tìm chìa khóa quầy lễ tân.", itemNeeded: "Chìa khóa lễ tân" },
+            2: { title: "Chương 2: Tiếng Gõ Cửa", obj: "Khám phá hành lang và tìm Bùa Trấn Phù.", itemNeeded: "Bùa Trấn Phù" },
+            3: { title: "Chương 3: Nhà Hàng Cũ", obj: "Giải mã két sắt khu nhà hàng.", itemNeeded: "Mật mã két sắt" },
+            4: { title: "Chương 4: Thang Máy Quỷ", obj: "Tìm thẻ từ gọi thang máy.", itemNeeded: "Thẻ từ thang máy" },
+            5: { title: "Chương 5: Kho Lưu Trữ", obj: "Tìm sổ quản lý phòng 404.", itemNeeded: "Sổ Quản Lý" },
+            6: { title: "Chương 6: Sân Thượng Lạnh", obj: "Chuẩn bị tiến vào vùng cấm.", itemNeeded: "Đèn Bão Cổ" },
+            7: { title: "Chương 7: Phòng 404", obj: "Đối mặt sự thật cuối cùng.", itemNeeded: "Chìa Khóa Vạn Năng" }
+        };
+
+        let scene, camera, renderer;
+        let ambientLight, directionalLight, flashlightLight;
+        let interactables = [];
+        let activeInteractable = null;
+        let audioCtx = null;
+        let cameraYaw = 0;
+        let cameraPitch = 0;
+        let playerPos = { x: 0, z: 5 };
+
+        // Joystick state
+        let joystickActive = false;
+        let joystickCenter = { x: 0, y: 0 };
+        let joystickVector = { x: 0, y: 0 };
+
+        // Look touch state (for dragging screen)
+        let isLooking = false;
+        let lastTouchX = 0, lastTouchY = 0;
+
+        if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+        }
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function playCreepySound(type) {
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                if (type === 'whisper') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(55, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 3.0);
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 3.0);
+                } else if (type === 'jumpscare') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.5);
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.0);
+                } else {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(320, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.12);
+                }
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + (type === 'whisper' ? 3.0 : type === 'jumpscare' ? 1.0 : 0.12));
+            } catch(e) {}
+        }
+
+        function speakVietnameseNarrative(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'vi-VN';
+                utterance.pitch = 0.5;
+                utterance.rate = 0.85;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function openSettingsModal() { document.getElementById('settings-modal').classList.remove('hidden'); }
+        function closeSettingsModal() { document.getElementById('settings-modal').classList.add('hidden'); }
+        function openAudioModal() { alert("Hệ thống âm thanh tâm linh vòm đã kích hoạt."); }
+        function togglePauseModal() {
+            gameState.paused = !gameState.paused;
+            const modal = document.getElementById('pause-modal');
+            if (gameState.paused) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        function adjustLight(val) {
+            if (ambientLight) ambientLight.intensity = parseFloat(val);
+        }
+
+        function adjustSensitivity(val) {
+            gameState.sensitivity = parseFloat(val) * 0.001;
+        }
+
+        function startNarrativeAndGame() {
+            initAudio();
+            playCreepySound('whisper');
+            const msg = `Nam mô a di đà phật... Chào mừng con cừu non An đến với Khách Sạn Số 0. Lương năm mươi triệu đang chờ ngươi dưới địa ngục...`;
+            speakVietnameseNarrative(msg);
+            document.getElementById('narrative-text').innerText = `"${msg}"`;
+
+            document.getElementById('start-menu').classList.add('hidden');
+            document.getElementById('narrative-modal').classList.remove('hidden');
+        }
+
+        function enterGameWorld() {
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            document.getElementById('narrative-modal').classList.add('hidden');
+            document.getElementById('ui-layer').classList.remove('hidden');
+            document.getElementById('ui-layer').classList.add('flex');
+
+            gameState.started = true;
+            initThree();
+            setupControls();
+            animate();
+        }
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050508);
+            scene.fog = new THREE.FogExp2(0x050508, 0.05);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.6, 5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            ambientLight = new THREE.AmbientLight(0x1a1a24, 1.2);
+            scene.add(ambientLight);
+
+            directionalLight = new THREE.DirectionalLight(0x883333, 0.5);
+            directionalLight.position.set(0, 10, -5);
+            scene.add(directionalLight);
+
+            // Flashlight attached to camera
+            flashlightLight = new THREE.SpotLight(0xfffaed, 5.0, 30, Math.PI / 5, 0.4, 1);
+            flashlightLight.position.set(0, 0, 0);
+            camera.add(flashlightLight);
+            flashlightLight.target.position.set(0, 0, -10);
+            camera.add(flashlightLight.target);
+            scene.add(camera);
+
+            buildEnvironment();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function buildEnvironment() {
+            // Room Floor
+            const floorGeo = new THREE.PlaneGeometry(30, 30);
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x111115, roughness: 0.8 });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Walls
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x1f1f2b, roughness: 0.9 });
+            
+            // Back wall
+            const backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), wallMat);
+            backWall.position.set(0, 5, -15);
+            scene.add(backWall);
+
+            // Front wall behind player
+            const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), wallMat);
+            frontWall.position.set(0, 5, 15);
+            frontWall.rotation.y = Math.PI;
+            scene.add(frontWall);
+
+            // Left wall
+            const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), wallMat);
+            leftWall.position.set(-15, 5, 0);
+            leftWall.rotation.y = Math.PI / 2;
+            scene.add(leftWall);
+
+            // Right wall
+            const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), wallMat);
+            rightWall.position.set(15, 5, 0);
+            rightWall.rotation.y = -Math.PI / 2;
+            scene.add(rightWall);
+
+            // Ceiling
+            const ceilMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0e });
+            const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), ceilMat);
+            ceiling.position.set(0, 10, 0);
+            ceiling.rotation.x = Math.PI / 2;
+            scene.add(ceiling);
+
+            // Reception Desk
+            const deskGeo = new THREE.BoxGeometry(4, 1.2, 1.8);
+            const deskMat = new THREE.MeshStandardMaterial({ color: 0x3d2314, roughness: 0.6 });
+            const desk = new THREE.Mesh(deskGeo, deskMat);
+            desk.position.set(0, 0.6, -6);
+            desk.castShadow = true;
+            desk.receiveShadow = true;
+            scene.add(desk);
+
+            // Interactive Item on Desk (Chìa khóa lễ tân)
+            createInteractableItem(
+                new THREE.BoxGeometry(0.4, 0.2, 0.4),
+                new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.2 }),
+                { x: 0, y: 1.35, z: -6 },
+                "Chìa khóa lễ tân",
+                "Chìa khóa đồng cổ mở các cánh cửa sảnh."
+            );
+
+            // Mysterious Door 404
+            const doorGeo = new THREE.BoxGeometry(2, 4, 0.2);
+            const doorMat = new THREE.MeshStandardMaterial({ color: 0x4a0000, roughness: 0.4 });
+            const door404 = new THREE.Mesh(doorGeo, doorMat);
+            door404.position.set(8, 2, -14.8);
+            scene.add(door404);
+
+            // Sign 404
+            const signGeo = new THREE.PlaneGeometry(0.8, 0.4);
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#990000'; ctx.fillRect(0, 0, 128, 64);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.fillText('404', 64, 45);
+            const signTex = new THREE.CanvasTexture(canvas);
+            const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+            const sign = new THREE.Mesh(signGeo, signMat);
+            sign.position.set(8, 4.2, -14.65);
+            scene.add(sign);
+
+            // Interactive Trigger at Door 404 (Warning jumpscare trigger)
+            createInteractableItem(
+                new THREE.BoxGeometry(1.8, 3.8, 0.5),
+                new THREE.MeshBasicMaterial({ visible: false }),
+                { x: 8, y: 2, z: -14.5 },
+                "Cửa Phòng 404",
+                "Cánh cửa phát ra tiếng gõ và rỉ máu. Không nên mở lúc này!",
+                true
+            );
+        }
+
+        function createInteractableItem(geometry, material, pos, name, desc, isDoor = false) {
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(pos.x, pos.y, pos.z);
+            scene.add(mesh);
+
+            interactables.push({
+                mesh: mesh,
+                name: name,
+                description: desc,
+                isDoor: isDoor,
+                collected: false
+            });
+        }
+
+        function setupControls() {
+            // Joystick setup
+            const jBase = document.getElementById('joystick-base');
+            const jThumb = document.getElementById('joystick-thumb');
+
+            jBase.addEventListener('touchstart', (e) => {
+                joystickActive = true;
+                const rect = jBase.getBoundingClientRect();
+                joystickCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                if (!joystickActive) return;
+                for (let i = 0; i < e.touches.length; i++) {
+                    const touch = e.touches[i];
+                    // Check if touch is on left side of screen
+                    if (touch.clientX < window.innerWidth / 2) {
+                        const dx = touch.clientX - joystickCenter.x;
+                        const dy = touch.clientY - joystickCenter.y;
+                        const dist = Math.min(50, Math.sqrt(dx * dx + dy * dy));
+                        const angle = Math.atan2(dy, dx);
+
+                        joystickVector.x = (Math.cos(angle) * dist) / 50;
+                        joystickVector.y = (Math.sin(angle) * dist) / 50;
+
+                        jThumb.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px)`;
+                    } else {
+                        // Right side drag for looking around
+                        if (!isLooking) {
+                            isLooking = true;
+                            lastTouchX = touch.clientX;
+                            lastTouchY = touch.clientY;
+                        } else {
+                            const deltaX = touch.clientX - lastTouchX;
+                            const deltaY = touch.clientY - lastTouchY;
+                            lastTouchX = touch.clientX;
+                            lastTouchY = touch.clientY;
+
+                            cameraYaw -= deltaX * gameState.sensitivity;
+                            cameraPitch -= deltaY * gameState.sensitivity;
+                            cameraPitch = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, cameraPitch));
+                        }
+                    }
+                }
+            });
+
+            window.addEventListener('touchend', (e) => {
+                joystickActive = false;
+                joystickVector = { x: 0, y: 0 };
+                jThumb.style.transform = `translate(0px, 0px)`;
+                isLooking = false;
+            });
+
+            // Mouse look for desktop testing
+            let mouseDown = false;
+            let mouseX = 0, mouseY = 0;
+            window.addEventListener('mousedown', (e) => {
+                if (e.target.tagName === 'BUTTON') return;
+                mouseDown = true;
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!mouseDown) return;
+                const dx = e.clientX - mouseX;
+                const dy = e.clientY - mouseY;
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+
+                cameraYaw -= dx * gameState.sensitivity * 1.5;
+                cameraPitch -= dy * gameState.sensitivity * 1.5;
+                cameraPitch = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, cameraPitch));
+            });
+            window.addEventListener('mouseup', () => { mouseDown = false; });
+
+            // Keyboard movement for desktop
+            const keysDown = {};
+            window.addEventListener('keydown', (e) => { keysDown[e.key.toLowerCase()] = true; });
+            window.addEventListener('keyup', (e) => { keysDown[e.key.toLowerCase()] = false; });
+
+            window.desktopMoveHandler = () => {
+                let moveX = 0, moveZ = 0;
+                if (keysDown['w'] || keysDown['arrowup']) moveZ -= 1;
+                if (keysDown['s'] || keysDown['arrowdown']) moveZ += 1;
+                if (keysDown['a'] || keysDown['arrowleft']) moveX -= 1;
+                if (keysDown['d'] || keysDown['arrowright']) moveX += 1;
+                return { x: moveX, y: moveZ };
+            };
+        }
+
+        function toggleFlashlight() {
+            gameState.flashlight = !gameState.flashlight;
+            flashlightLight.intensity = gameState.flashlight ? 5.0 : 0.0;
+            const btn = document.getElementById('btn-flashlight');
+            btn.style.borderColor = gameState.flashlight ? '#eab308' : '#52525b';
+            playCreepySound('click');
+        }
+
+        function triggerInteraction() {
+            if (activeInteractable) {
+                if (activeInteractable.isDoor) {
+                    triggerJumpscare();
+                } else if (!activeInteractable.collected) {
+                    activeInteractable.collected = true;
+                    scene.remove(activeInteractable.mesh);
+                    gameState.inventory.push({ name: activeInteractable.name, desc: activeInteractable.description });
+                    gameState.logs.push({ title: `Thu thập: ${activeInteractable.name}`, desc: activeInteractable.description });
+                    
+                    updateInventoryUI();
+                    
+                    // Advance chapter if item matches
+                    if (activeInteractable.name === chapterData[gameState.currentChapter].itemNeeded) {
+                        if (gameState.currentChapter < 7) {
+                            gameState.currentChapter++;
+                            document.getElementById('chapter-title').innerText = chapterData[gameState.currentChapter].title;
+                            document.getElementById('objective-text').innerText = `Nhiệm vụ: ${chapterData[gameState.currentChapter].obj}`;
+                            speakVietnameseNarrative(`Chuyển sang ${chapterData[gameState.currentChapter].title}. ${chapterData[gameState.currentChapter].obj}`);
+                        } else {
+                            alert("Bạn đã hoàn thành toàn bộ 7 chương của Khách Sạn Số 0!");
+                        }
+                    }
+
+                    activeInteractable = null;
+                    document.getElementById('interaction-prompt').style.opacity = '0';
+                    playCreepySound('beep');
+                }
+            }
+        }
+
+        function triggerJumpscare() {
+            playCreepySound('jumpscare');
+            const overlay = document.getElementById('jumpscare-overlay');
+            overlay.style.opacity = '1';
+            setTimeout(() => {
+                overlay.style.opacity = '0';
+                speakVietnameseNarrative("Đã bảo tuyệt đối đừng rớ vào phòng 404 mà!");
+            }, 1200);
+        }
+
+        function toggleInventory() {
+            const modal = document.getElementById('inventory-modal');
+            modal.classList.toggle('hidden');
+            updateInventoryUI();
+        }
+
+        function toggleLog() {
+            const modal = document.getElementById('log-modal');
+            modal.classList.toggle('hidden');
+            const logContainer = document.getElementById('log-content');
+            logContainer.innerHTML = gameState.logs.map(l => `<div class="p-2.5 bg-neutral-950 rounded-xl border border-neutral-800 mb-2"><strong class="text-red-400">${l.title}</strong><p class="text-neutral-300 mt-1">${l.text || l.desc}</p></div>`).join('');
+        }
+
+        function updateInventoryUI() {
+            const grid = document.getElementById('inventory-grid');
+            const badge = document.getElementById('inventory-badge');
+            
+            if (gameState.inventory.length > 0) {
+                badge.innerText = gameState.inventory.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            grid.innerHTML = gameState.inventory.map((item, idx) => `
+                <div onclick="inspectItem(${idx})" class="bg-neutral-950 border border-neutral-800 hover:border-red-800 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer transition">
+                    <span class="text-2xl mb-1">🔑</span>
+                    <span class="text-[11px] font-bold text-center text-neutral-200">${item.name}</span>
+                </div>
+            `).join('') || '<p class="col-span-3 text-center text-neutral-500 py-6 text-xs">Túi đồ trống</p>';
+        }
+
+        function inspectItem(idx) {
+            const item = gameState.inventory[idx];
+            document.getElementById('item-description').innerText = `${item.name}: ${item.desc}`;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!gameState.started || gameState.paused) return;
+
+            // Movement calculation
+            let moveDir = { x: joystickVector.x, y: joystickVector.y };
+            if (window.desktopMoveHandler) {
+                const desktopMove = window.desktopMoveHandler();
+                if (desktopMove.x !== 0 || desktopMove.y !== 0) {
+                    moveDir = desktopMove;
+                }
+            }
+
+            const speed = 0.06;
+            const cos = Math.cos(cameraYaw);
+            const sin = Math.sin(cameraYaw);
+
+            playerPos.x += (moveDir.x * cos - moveDir.y * sin) * speed;
+            playerPos.z += (moveDir.x * sin + moveDir.y * cos) * speed;
+
+            // Boundaries
+            playerPos.x = Math.max(-13, Math.min(13, playerPos.x));
+            playerPos.z = Math.max(-13, Math.min(13, playerPos.z));
+
+            camera.position.x = playerPos.x;
+            camera.position.z = playerPos.z;
+
+            // Camera rotation matrix
+            const euler = new THREE.Euler(cameraPitch, cameraYaw, 0, 'YXZ');
+            camera.quaternion.setFromEuler(euler);
+
+            // Check interactables proximity
+            activeInteractable = null;
+            let closestDist = 2.5;
+            for (let item of interactables) {
+                const dist = camera.position.distanceTo(item.mesh.position);
+                if (dist < closestDist) {
+                    closestDist = dist;
+                    activeInteractable = item;
+                }
+            }
+
+            const prompt = document.getElementById('interaction-prompt');
+            if (activeInteractable) {
+                prompt.innerText = activeInteractable.isDoor ? "[Cảnh báo] Mở phòng 404?" : `[Tương tác] Nhặt ${activeInteractable.name}`;
+                prompt.style.opacity = '1';
+            } else {
+                prompt.style.opacity = '0';
+            }
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
